@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<grid title="@string/home_card_title">
+    <item
+        id="library"
+        actionId="library"
+        title="@string/home_card_library"
+        image="@drawable/home_card_library" />
+    <item
+        id="folder"
+        actionId="folder"
+        title="@string/home_card_folder"
+        image="@drawable/home_card_folder"
+        showCaption="true" />
+    <item
+        id="search"
+        actionId="search"
+        title="@string/home_card_search"
+        image="@drawable/home_card_search"
+        showCaption="true" />
+    <item
+        id="install"
+        actionId="install"
+        title="@string/home_card_install"
+        image="@drawable/home_card_install"
+        imageAsBackground="true"
+        group="@string/home_card_play" />
+    <item
+        id="controller"
+        actionId="controller"
+        title="@string/home_card_controller"
+        image="@drawable/home_card_controller"
+        imageAsBackground="true"
+        group="@string/home_card_play" />
+    <item
+        id="layout"
+        actionId="layout"
+        title="@string/home_card_layout"
+        image="@drawable/home_card_layout"
+        imageAsBackground="true"
+        group="@string/home_card_play" />
+    <item
+        id="settings"
+        actionId="settings"
+        title="@string/home_card_settings"
+        image="@drawable/home_card_settings"
+        imageAsBackground="true"
+        group="@string/home_card_manage" />
+    <item
+        id="system"
+        actionId="system"
+        title="@string/home_card_system"
+        image="@drawable/home_card_system"
+        imageAsBackground="true"
+        group="@string/home_card_manage" />
+    <item
+        id="about"
+        actionId="about"
+        title="@string/home_card_about"
+        image="@drawable/home_card_about"
+        imageAsBackground="true"
+        group="@string/home_card_manage" />
+</grid>

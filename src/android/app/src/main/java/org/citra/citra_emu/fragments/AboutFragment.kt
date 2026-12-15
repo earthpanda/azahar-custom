@@ -17,6 +17,7 @@ import android.view.ViewGroup
 import android.view.ViewGroup.MarginLayoutParams
 import android.widget.Toast
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
@@ -26,6 +27,8 @@ import com.google.android.material.transition.MaterialSharedAxis
 import org.citra.citra_emu.BuildConfig
 import org.citra.citra_emu.R
 import org.citra.citra_emu.databinding.FragmentAboutBinding
+import org.citra.citra_emu.ui.main.MainActivity
+import org.citra.citra_emu.update.CustomAppUpdates
 import org.citra.citra_emu.viewmodel.HomeViewModel
 
 class AboutFragment : Fragment() {
@@ -69,6 +72,10 @@ class AboutFragment : Fragment() {
         }
 
         binding.textBuildHash.text = BuildConfig.VERSION_NAME
+        binding.buttonCheckUpdates.isVisible = CustomAppUpdates.enabled
+        binding.buttonCheckUpdates.setOnClickListener {
+            CustomAppUpdates.check(requireActivity() as MainActivity)
+        }
         binding.buttonBuildHash.setOnClickListener {
             val clipBoard =
                 requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

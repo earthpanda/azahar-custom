@@ -5,6 +5,7 @@
 #endif
 
 #include <cstddef>
+#include "common/alignment.h"
 #include "common/common_types.h"
 
 struct ARMul_State;
@@ -26,8 +27,12 @@ struct arm_inst {
     unsigned int idx;
     unsigned int cond;
     TransExtData br;
-    char component[0];
+    alignas(std::max_align_t) char component[0];
 };
+
+constexpr std::size_t AlignedInstructionSize(std::size_t size) {
+    return Common::AlignUp(size, alignof(arm_inst));
+}
 
 struct generic_arm_inst {
     u32 Ra;
@@ -494,5 +499,5 @@ extern const transop_fp_t arm_instruction_trans[];
 extern const std::size_t arm_instruction_trans_len;
 
 #define TRANS_CACHE_SIZE (64 * 1024 * 2000)
-extern char trans_cache_buf[TRANS_CACHE_SIZE];
+alignas(arm_inst) extern char trans_cache_buf[TRANS_CACHE_SIZE];
 extern std::size_t trans_cache_buf_top;

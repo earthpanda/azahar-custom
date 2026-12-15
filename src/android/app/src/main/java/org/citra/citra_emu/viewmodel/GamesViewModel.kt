@@ -18,7 +18,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.citra.citra_emu.CitraApplication
+import org.citra.citra_emu.home.HomeLibrary
 import org.citra.citra_emu.model.Game
+import org.citra.citra_emu.utils.FileUtil
 import org.citra.citra_emu.utils.GameHelper
 
 class GamesViewModel : ViewModel() {
@@ -39,6 +41,7 @@ class GamesViewModel : ViewModel() {
 
     val searchFocused get() = _searchFocused.asStateFlow()
     private val _searchFocused = MutableStateFlow(false)
+    private var reloadDirectory = false
 
     init {
         // Retrieve list of cached games
@@ -55,7 +58,7 @@ class GamesViewModel : ViewModel() {
                 }
 
                 val gameExists =
-                    DocumentFile.fromSingleUri(CitraApplication.appContext, Uri.parse(game.path))
+                    FileUtil.singleDocumentFile(Uri.parse(game.path))
                         ?.exists()
                 if (gameExists == true) {
                     deserializedGames.add(game)
@@ -103,19 +106,24 @@ class GamesViewModel : ViewModel() {
     }
 
     fun reloadGames(directoryChanged: Boolean) {
+        reloadDirectory = reloadDirectory || directoryChanged
         if (isReloading.value) {
             return
         }
         _isReloading.value = true
+        HomeLibrary.scanning = true
 
         viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                setGames(GameHelper.getGames())
+            try {
+                do {
+                    val swapData = reloadDirectory
+                    reloadDirectory = false
+                    setGames(withContext(Dispatchers.IO) { GameHelper.getGames() })
+                    if (swapData) setShouldSwapData(true)
+                } while (reloadDirectory)
+            } finally {
+                HomeLibrary.scanning = false
                 _isReloading.value = false
-
-                if (directoryChanged) {
-                    setShouldSwapData(true)
-                }
             }
         }
     }

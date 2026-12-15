@@ -263,7 +263,7 @@ void StreamBuffer::CreateBuffers(u64 preferred_size) {
             // Allocation failed, clean up and retry smaller
             if (buffer) {
                 device.destroyBuffer(buffer);
-                buffer = VK_NULL_HANDLE;
+                buffer = vk::Buffer{};
             }
 
             attempt_size /= 2;

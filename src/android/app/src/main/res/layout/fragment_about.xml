@@ -147,6 +147,16 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="20dp" />
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/button_check_updates"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="20dp"
+                android:gravity="start|center_vertical"
+                android:text="@string/custom_check_for_updates"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/button_build_hash"
                 android:layout_width="match_parent"

@@ -28,6 +28,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.findNavController
 import androidx.preference.PreferenceManager
+import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.transition.MaterialFadeThrough
@@ -450,6 +451,7 @@ class SetupFragment : Fragment() {
             override fun onPageSelected(position: Int) {
                 super.onPageSelected(position)
                 updateNavigationButtons(position)
+                focusCurrentPageControl()
             }
         })
 
@@ -469,6 +471,7 @@ class SetupFragment : Fragment() {
         )
 
         binding.viewPager2.currentItem = homeViewModel.setupCurrentPage
+        focusCurrentPageControl()
 
         requireActivity().window.navigationBarColor =
             ContextCompat.getColor(requireContext(), android.R.color.transparent)
@@ -563,6 +566,29 @@ class SetupFragment : Fragment() {
         }
     }
 
+    private fun focusCurrentPageControl() {
+        binding.viewPager2.postDelayed({
+            if (_binding == null) return@postDelayed
+            val recycler = binding.viewPager2.getChildAt(0) as? RecyclerView
+            val holder = recycler
+                ?.findViewHolderForAdapterPosition(binding.viewPager2.currentItem)
+                as? SetupAdapter.SetupPageViewHolder
+            val buttons = holder?.binding?.pageButtonContainer
+            if (buttons != null) {
+                for (index in 0 until buttons.childCount) {
+                    val button = buttons.getChildAt(index)
+                    if (button.isShown && button.isEnabled && button.requestFocus()) {
+                        return@postDelayed
+                    }
+                }
+            }
+            when {
+                binding.buttonNext.isShown -> binding.buttonNext.requestFocus()
+                binding.buttonBack.isShown -> binding.buttonBack.requestFocus()
+            }
+        }, 350)
+    }
+
     private val checkForButtonState: () -> Unit = {
         val currentIndex = binding.viewPager2.currentItem
         val page = pages[currentIndex]
@@ -583,6 +609,7 @@ class SetupFragment : Fragment() {
                 }
             }
         }
+        focusCurrentPageControl()
     }
 
     private fun showPermissionDeniedSnackbar() {
@@ -641,10 +668,12 @@ class SetupFragment : Fragment() {
     }
 
     private fun onGetGamesDirectory(result: Uri) {
-        requireActivity().contentResolver.takePersistableUriPermission(
-            result,
-            Intent.FLAG_GRANT_READ_URI_PERMISSION
-        )
+        if (result.scheme != "file") {
+            requireActivity().contentResolver.takePersistableUriPermission(
+                result,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        }
 
         // When a new directory is picked, we currently will reset the existing games
         // database. This effectively means that only one game directory is supported.

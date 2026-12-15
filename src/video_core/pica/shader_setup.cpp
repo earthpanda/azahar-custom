@@ -180,6 +180,16 @@ static inline u32 ProcessBlockSSE42(u32* dst, const u32* values) {
 #endif
 
 #if defined(CITRA_HAS_NEON)
+static inline u32 MaxU32Vector(const uint32x4_t values) {
+#if defined(__aarch64__)
+    return vmaxvq_u32(values);
+#else
+    const uint32x2_t pairwise =
+        vpmax_u32(vget_low_u32(values), vget_high_u32(values));
+    return vget_lane_u32(vpmax_u32(pairwise, pairwise), 0);
+#endif
+}
+
 static inline u32 ProcessBlockNEON(u32* dst, const u32* values) {
     // Load 4 old values into old_vals.
     const uint32x4_t old_vals = vld1q_u32(dst);
@@ -190,7 +200,7 @@ static inline u32 ProcessBlockNEON(u32* dst, const u32* values) {
     const uint32x4_t neq = vmvnq_u32(vceqq_u32(old_vals, new_vals));
 
     // If neq is all 0, old_vals and new_vals are equal, return.
-    if (vmaxvq_u32(neq) == 0) {
+    if (MaxU32Vector(neq) == 0) {
         return std::numeric_limits<u32>::max();
     }
 
@@ -204,7 +214,7 @@ static inline u32 ProcessBlockNEON(u32* dst, const u32* values) {
     // result.
     static constexpr u32 index_arr[4] = {0, 1, 2, 3};
     const uint32x4_t indices = vld1q_u32(index_arr);
-    return vmaxvq_u32(vandq_u32(neq, indices));
+    return MaxU32Vector(vandq_u32(neq, indices));
 }
 #endif
 

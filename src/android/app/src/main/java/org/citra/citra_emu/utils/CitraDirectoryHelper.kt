@@ -37,10 +37,9 @@ class CitraDirectoryHelper(
 
                 val takeFlags = Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
-                fragmentActivity.contentResolver.takePersistableUriPermission(
-                    path,
-                    takeFlags
-                )
+                if (path.scheme != "file") {
+                    fragmentActivity.contentResolver.takePersistableUriPermission(path, takeFlags)
+                }
                 if (!moveData || previous.toString().isEmpty()) {
                     initializeCitraDirectory(path)
                     buttonState()

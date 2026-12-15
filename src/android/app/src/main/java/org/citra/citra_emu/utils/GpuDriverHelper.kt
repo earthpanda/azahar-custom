@@ -29,10 +29,7 @@ object GpuDriverHelper {
     val driverStoragePath: DocumentFile
         get() {
             // Bypass directory initialization checks
-            val root = DocumentFile.fromTreeUri(
-                CitraApplication.appContext,
-                Uri.parse(DirectoryInitialization.userPath)
-            )!!
+            val root = FileUtil.treeDocumentFile(Uri.parse(DirectoryInitialization.userPath))!!
             var driverDirectory = root.findFile("gpu_drivers")
             if (driverDirectory == null) {
                 driverDirectory = FileUtil.createDir(root.uri.toString(), "gpu_drivers")

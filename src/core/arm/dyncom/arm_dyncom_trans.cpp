@@ -6,12 +6,12 @@
 #include "core/arm/skyeye_common/armsupp.h"
 #include "core/arm/skyeye_common/vfp/vfp.h"
 
-char trans_cache_buf[TRANS_CACHE_SIZE];
+alignas(arm_inst) char trans_cache_buf[TRANS_CACHE_SIZE];
 size_t trans_cache_buf_top = 0;
 
 static void* AllocBuffer(std::size_t size) {
     std::size_t start = trans_cache_buf_top;
-    trans_cache_buf_top += size;
+    trans_cache_buf_top += AlignedInstructionSize(size);
     ASSERT_MSG(trans_cache_buf_top <= TRANS_CACHE_SIZE, "Translation cache is full!");
     return static_cast<void*>(&trans_cache_buf[start]);
 }

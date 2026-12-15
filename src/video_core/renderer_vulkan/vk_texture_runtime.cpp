@@ -226,7 +226,7 @@ void Handle::Create(u32 width, u32 height, u32 levels, TextureType type, vk::For
         .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
         .requiredFlags = 0,
         .preferredFlags = 0,
-        .pool = VK_NULL_HANDLE,
+        .pool = nullptr,
         .pUserData = nullptr,
     };
 
@@ -290,15 +290,15 @@ void Handle::Destroy() {
 
     if (framebuffer) {
         device.destroyFramebuffer(framebuffer);
-        framebuffer = VK_NULL_HANDLE;
+        framebuffer = vk::Framebuffer{};
     }
 
     if (allocation) {
-        vmaDestroyImage(instance.GetAllocator(), image, allocation);
+        vmaDestroyImage(instance.GetAllocator(), static_cast<VkImage>(image), allocation);
     }
 
-    image = VK_NULL_HANDLE;
-    allocation = VK_NULL_HANDLE;
+    image = vk::Image{};
+    allocation = {};
 }
 
 TextureRuntime::TextureRuntime(const Instance& instance, Scheduler& scheduler,

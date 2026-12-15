@@ -32,10 +32,10 @@ object GameHelper {
         val games = mutableListOf<Game>()
         val context = CitraApplication.appContext
         preferences = PreferenceManager.getDefaultSharedPreferences(context)
-        val gamesDir = preferences.getString(KEY_GAME_PATH, "")
-        val gamesUri = Uri.parse(gamesDir)
-
-        addGamesRecursive(games, FileUtil.listFiles(gamesUri), 3)
+        val gamesDir = preferences.getString(KEY_GAME_PATH, "").orEmpty()
+        if (gamesDir.isNotEmpty()) {
+            addGamesRecursive(games, FileUtil.listFiles(Uri.parse(gamesDir)), 3)
+        }
         NativeLibrary.getInstalledGamePaths().forEach {
             games.add(
                 getGame(Uri.parse(it.path), isInstalled = true, addedToLibrary = true, it.mediaType)

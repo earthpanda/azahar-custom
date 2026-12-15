@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_app_name" translatable="false">Azahar 定制版</string>
+    <string name="custom_check_for_updates">Check for Updates</string>
+    <string name="custom_storage_picker">Storage</string>
+    <string name="custom_select_folder">Select this folder</string>
+    <string name="custom_up">Up</string>
+    <string name="custom_done_count">Done (%1$d)</string>
+    <string name="home_card_title">Azahar Game Library</string>
+    <string name="home_card_play">Games and Controls</string>
+    <string name="home_card_manage">Settings and Maintenance</string>
+    <string name="home_card_setup">Initial Setup</string>
+    <string name="home_card_empty">Add Local Games</string>
+    <string name="home_card_scan">Game Library</string>
+    <string name="home_card_unavailable">Choose Game Folder Again</string>
+    <string name="home_card_library">Library</string>
+    <string name="home_card_folder">Select Game Folder</string>
+    <string name="home_card_search">Search Games</string>
+    <string name="home_card_install">Install Game Content</string>
+    <string name="home_card_controller">Controller Settings</string>
+    <string name="home_card_layout">Dual-screen Layout</string>
+    <string name="home_card_settings">Emulator Settings</string>
+    <string name="home_card_system">System Files</string>
+    <string name="home_card_about">About Azahar</string>
+</resources>

@@ -17,11 +17,11 @@ object FileBrowserHelper {
         val clipData = result.clipData
         val files: MutableList<DocumentFile?> = ArrayList()
         if (clipData == null) {
-            files.add(DocumentFile.fromSingleUri(context, result.data!!))
+            files.add(FileUtil.singleDocumentFile(result.data!!))
         } else {
             for (i in 0 until clipData.itemCount) {
                 val item = clipData.getItemAt(i)
-                files.add(DocumentFile.fromSingleUri(context, item.uri))
+                files.add(FileUtil.singleDocumentFile(item.uri))
             }
         }
         if (files.isNotEmpty()) {

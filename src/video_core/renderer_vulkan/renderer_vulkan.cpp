@@ -154,7 +154,8 @@ RendererVulkan::~RendererVulkan() {
 
     for (auto& info : screen_infos) {
         device.destroyImageView(info.texture.image_view);
-        vmaDestroyImage(instance.GetAllocator(), info.texture.image, info.texture.allocation);
+        vmaDestroyImage(instance.GetAllocator(), static_cast<VkImage>(info.texture.image),
+                        info.texture.allocation);
     }
 
     device.destroyPipeline(cursor_pipeline);
@@ -626,7 +627,7 @@ void RendererVulkan::CreateScreenTextures() {
         .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
         .requiredFlags = 0,
         .preferredFlags = 0,
-        .pool = VK_NULL_HANDLE,
+        .pool = nullptr,
         .pUserData = nullptr,
     };
 
@@ -1210,7 +1211,7 @@ void RendererVulkan::RenderScreenshotWithStagingCopy() {
         .usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST,
         .requiredFlags = 0,
         .preferredFlags = 0,
-        .pool = VK_NULL_HANDLE,
+        .pool = nullptr,
         .pUserData = nullptr,
     };
 
@@ -1313,8 +1314,8 @@ void RendererVulkan::RenderScreenshotWithStagingCopy() {
     }
 
     // Destroy allocated resources
-    vmaDestroyBuffer(instance.GetAllocator(), staging_buffer, allocation);
-    vmaDestroyImage(instance.GetAllocator(), frame.image, frame.allocation);
+    vmaDestroyBuffer(instance.GetAllocator(), static_cast<VkBuffer>(staging_buffer), allocation);
+    vmaDestroyImage(instance.GetAllocator(), static_cast<VkImage>(frame.image), frame.allocation);
     device.destroyFramebuffer(frame.framebuffer);
     device.destroyImageView(frame.image_view);
 }

@@ -4,6 +4,7 @@
 
 import android.databinding.tool.ext.capitalizeUS
 import de.undercouch.gradle.tasks.download.Download
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -21,7 +22,14 @@ plugins {
  * next 680 years.
  */
 val autoVersion = (((System.currentTimeMillis() / 1000) - 1451606400) / 10).toInt()
-val abiFilter = listOf("arm64-v8a", "x86_64")
+val targetAbi = providers.gradleProperty("azaharAbi").orNull
+val abiFilter = when (targetAbi) {
+    null -> listOf("arm64-v8a", "x86_64")
+    "arm" -> listOf("armeabi-v7a", "arm64-v8a")
+    "armeabi-v7a", "arm64-v8a", "x86_64" -> listOf(targetAbi)
+    else -> error("Unsupported azaharAbi: $targetAbi")
+}
+val distributionVersionName = providers.gradleProperty("azaharReleaseVersion").orNull
 
 val downloadedJniLibsPath = "${layout.buildDirectory.get().asFile.path}/downloadedJniLibs"
 
@@ -91,9 +99,21 @@ android {
         // ^ Has no suffix, unlike VERSION_NAME
         buildConfigField("String", "GIT_HASH", "\"${getGitHash()}\"")
         buildConfigField("String", "BRANCH", "\"${getBranch()}\"")
+        buildConfigField("String", "UPDATE_REPOSITORY", "\"\"")
     }
 
     val keystoreFile = System.getenv("ANDROID_KEYSTORE_FILE")
+    val distributionSigningFile = providers.environmentVariable("AZAHAR_SIGNING_PROPERTIES")
+        .orNull?.let { file(it) }
+    val distributionSigning = distributionSigningFile?.let { propertiesFile ->
+        val signing = Properties().apply { propertiesFile.inputStream().use(::load) }
+        signingConfigs.create("distribution") {
+            storeFile = propertiesFile.parentFile.resolve(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
+    }
     if (keystoreFile != null) {
         signingConfigs {
             create("release") {
@@ -109,13 +129,13 @@ android {
     buildTypes {
         // Signed by release key, allowing for upload to Play Store.
         release {
-            signingConfig = if (keystoreFile != null) {
+            signingConfig = distributionSigning ?: if (keystoreFile != null) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android.txt"),
                 "proguard-rules.pro"
@@ -129,8 +149,6 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             signingConfig = signingConfigs.getByName("debug")
-            isShrinkResources = true
-            // TODO: ^- Does this actually do anything when isDebuggable is enabled? -OS
             isDebuggable = true
             isJniDebuggable = true
             proguardFiles(
@@ -166,6 +184,7 @@ android {
             versionNameSuffix = "-debug"
             isDebuggable = true
             isJniDebuggable = true
+            signingConfig = distributionSigning ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -175,7 +194,13 @@ android {
         register("vanilla") {
             isDefault = true
             dimension = "version"
-            versionNameSuffix = "-vanilla"
+            if (distributionVersionName == null) {
+                versionNameSuffix = "-vanilla"
+            } else {
+                versionName = distributionVersionName
+            }
+            buildConfigField("String", "UPDATE_REPOSITORY", "\"earthpanda/azahar-custom\"")
+            if (targetAbi == null) ndk.abiFilters += "armeabi-v7a"
         }
         register("googlePlay") {
             dimension = "version"
@@ -206,6 +231,7 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.fragment:fragment-ktx:1.8.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.5")
+    implementation("androidx.lifecycle:lifecycle-process:2.8.5")
     implementation("androidx.navigation:navigation-fragment-ktx:2.8.0")
     implementation("androidx.navigation:navigation-ui-ktx:2.8.0")
     implementation("androidx.preference:preference-ktx:1.2.1")
@@ -218,6 +244,9 @@ dependencies {
     implementation("io.coil-kt:coil:2.7.0")
     implementation("org.ini4j:ini4j:0.5.4")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.2")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.liulishuo.okdownload:okdownload:1.0.7")
+    implementation("com.liulishuo.okdownload:okhttp:1.0.7")
 }
 
 // Download Vulkan Validation Layers from the KhronosGroup GitHub.

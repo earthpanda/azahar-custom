@@ -3,7 +3,10 @@
 // Refer to the misc/licenses/gplv2.txt file included.
 
 package org.citra.citra_emu.utils
+
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 
 object RefreshRateUtil {
@@ -19,6 +22,14 @@ object RefreshRateUtil {
     // of 144hz, 120hz will be treated as the maximum within this function.
     fun enforceRefreshRate(activity: Activity, sixtyHz: Boolean = false) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return
+        }
+
+        // A mode request on a TV can interrupt HDMI output while the display resynchronizes.
+        val uiMode = activity.resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+        if (uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
+            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+        ) {
             return
         }
 

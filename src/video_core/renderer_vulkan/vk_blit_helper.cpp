@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <type_traits>
 #include <fmt/format.h>
 
 #include "common/hash.h"
@@ -1157,10 +1158,16 @@ vk::Pipeline BlitHelper::MakeFilterPipeline(vk::ShaderModule fragment_shader,
     const VkShaderModule c_shader = static_cast<VkShaderModule>(fragment_shader);
     const VkPipelineLayout c_layout = static_cast<VkPipelineLayout>(layout);
     const VkRenderPass c_renderpass = static_cast<VkRenderPass>(renderpass);
+    const auto handle_key = [](auto handle) -> u64 {
+        if constexpr (std::is_pointer_v<decltype(handle)>) {
+            return static_cast<u64>(reinterpret_cast<uintptr_t>(handle));
+        } else {
+            return static_cast<u64>(handle);
+        }
+    };
     const u64 cache_key = Common::HashCombine(
-        Common::HashCombine(static_cast<u64>(reinterpret_cast<uintptr_t>(c_shader)),
-                            static_cast<u64>(reinterpret_cast<uintptr_t>(c_layout))),
-        static_cast<u64>(reinterpret_cast<uintptr_t>(c_renderpass)));
+        Common::HashCombine(handle_key(c_shader), handle_key(c_layout)),
+        handle_key(c_renderpass));
 
     if (const auto it = filter_pipeline_cache.find(cache_key); it != filter_pipeline_cache.end()) {
         return it->second;

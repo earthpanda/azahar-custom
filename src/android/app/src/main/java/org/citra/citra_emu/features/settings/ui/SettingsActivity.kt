@@ -7,6 +7,7 @@ package org.citra.citra_emu.features.settings.ui
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
 import android.widget.Toast
@@ -30,6 +31,7 @@ import org.citra.citra_emu.utils.InsetsHelper
 import org.citra.citra_emu.utils.RefreshRateUtil
 import org.citra.citra_emu.utils.SystemSaveGame
 import org.citra.citra_emu.utils.ThemeUtil
+import org.citra.citra_emu.ui.TvFocus
 
 class SettingsActivity :
     AppCompatActivity(),
@@ -127,6 +129,19 @@ class SettingsActivity :
     override fun onResume() {
         super.onResume()
         presenter.onResume()
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        binding.root.post { TvFocus.focusFirstIfNeeded(window, binding.root) }
+        binding.root.postDelayed({ TvFocus.focusPrimaryControl(window, binding.root) }, 300)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (TvFocus.consumeNavigationWithoutFocus(window, binding.root, event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onStart() {

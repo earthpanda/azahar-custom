@@ -11,13 +11,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.Toast
 import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -30,6 +30,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.fragment.NavHostFragment
+import androidx.navigation.navOptions
 import androidx.navigation.ui.setupWithNavController
 import androidx.preference.PreferenceManager
 import androidx.work.Data
@@ -41,10 +42,14 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.navigation.NavigationBarView
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.citra.citra_emu.BuildConfig
 import org.citra.citra_emu.NativeLibrary
 import org.citra.citra_emu.R
+import org.citra.citra_emu.contracts.OpenDirectoryResultContract
 import org.citra.citra_emu.contracts.OpenFileResultContract
 import org.citra.citra_emu.databinding.ActivityMainBinding
 import org.citra.citra_emu.dialogs.NetPlayDialog
@@ -56,12 +61,17 @@ import org.citra.citra_emu.fragments.GrantMissingFilesystemPermissionFragment
 import org.citra.citra_emu.fragments.GrantMissingLanPermissionFragment
 import org.citra.citra_emu.fragments.SelectUserDirectoryDialogFragment
 import org.citra.citra_emu.fragments.UpdateUserDirectoryDialogFragment
+import org.citra.citra_emu.home.HomeContentService
+import org.citra.citra_emu.home.HomeLibrary
+import org.citra.citra_emu.update.CustomAppUpdates
+import org.citra.citra_emu.ui.TvFocus
 import org.citra.citra_emu.utils.BuildUtil
 import org.citra.citra_emu.utils.CiaInstallWorker
 import org.citra.citra_emu.utils.CitraDirectoryHelper
 import org.citra.citra_emu.utils.CitraDirectoryUtils
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.FileBrowserHelper
+import org.citra.citra_emu.utils.GameHelper
 import org.citra.citra_emu.utils.InsetsHelper
 import org.citra.citra_emu.utils.PermissionsHandler
 import org.citra.citra_emu.utils.RefreshRateUtil
@@ -76,11 +86,18 @@ class MainActivity :
 
     private val homeViewModel: HomeViewModel by viewModels()
     private val gamesViewModel: GamesViewModel by viewModels()
+    private var pendingHomeAction: String? = null
+    private var homeActionJob: Job? = null
 
     override var themeId: Int = 0
 
     companion object {
         const val KEY_SETUP_CURRENT_PAGE = "SetupCurrentPage"
+        private const val KEY_PENDING_HOME_ACTION = "PendingHomeAction"
+        private val homeActions = setOf(
+            "library", "folder", "search", "install", "controller", "layout", "settings",
+            "system", "about"
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,6 +168,8 @@ class MainActivity :
         val navHostFragment =
             supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
         setUpNavigation(savedInstanceState, navHostFragment.navController)
+        pendingHomeAction = savedInstanceState?.getString(KEY_PENDING_HOME_ACTION)
+        receiveHomeAction(intent)
         (binding.navigationView as NavigationBarView).setOnItemReselectedListener {
             when (it.itemId) {
                 R.id.gamesFragment -> {
@@ -208,6 +227,7 @@ class MainActivity :
     override fun onSaveInstanceState(outState: Bundle) {
         // Save the user's current game state.
         outState.putInt(KEY_SETUP_CURRENT_PAGE, homeViewModel.setupCurrentPage)
+        outState.putString(KEY_PENDING_HOME_ACTION, pendingHomeAction)
 
         // Always call the superclass so it can save the view hierarchy state.
         super.onSaveInstanceState(outState)
@@ -220,8 +240,82 @@ class MainActivity :
         super.onResume()
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
+    override fun onPostResume() {
+        super.onPostResume()
+        binding.root.post {
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                TvFocus.focusFirstIfNeeded(window, binding.root)
+                openPendingHomeAction()
+                CustomAppUpdates.onForeground(this)
+            }
+        }
+        binding.root.postDelayed({
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                TvFocus.focusPrimaryControl(window, binding.root)
+            }
+        }, 300)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (TvFocus.consumeNavigationWithoutFocus(window, binding.root, event)) {
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveHomeAction(intent)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) openPendingHomeAction()
+    }
+
+    private fun receiveHomeAction(intent: Intent) {
+        if (BuildUtil.isGooglePlayBuild || intent.action != Intent.ACTION_VIEW) return
+        val action = intent.getStringExtra(HomeContentService.ACTION_ID)
+        if (action in homeActions) pendingHomeAction = action
+        intent.removeExtra(HomeContentService.ACTION_ID)
+    }
+
+    private fun openPendingHomeAction() {
+        val action = pendingHomeAction ?: return
+        if (HomeLibrary.needsSetup(this)) {
+            if (action == "library") pendingHomeAction = null
+            return
+        }
+        homeActionJob?.cancel()
+        homeActionJob = lifecycleScope.launch {
+            val chooseDirectory = action == "library" && withContext(Dispatchers.IO) {
+                HomeLibrary.read(applicationContext).chooseDirectory
+            }
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
+            pendingHomeAction = null
+
+            val navigation = (supportFragmentManager.findFragmentById(R.id.fragment_container)
+                as NavHostFragment).navController
+            fun openPage(destination: Int) {
+                if (navigation.currentDestination?.id != destination) {
+                    navigation.navigate(destination, null, navOptions { launchSingleTop = true })
+                }
+            }
+            when (action) {
+                "library" -> {
+                    openPage(R.id.gamesFragment)
+                    if (chooseDirectory) selectGamesDirectory()
+                }
+                "folder" -> selectGamesDirectory()
+                "search" -> {
+                    openPage(R.id.searchFragment)
+                    gamesViewModel.setSearchFocused(true)
+                }
+                "install" -> ciaFileInstaller.launch(true)
+                "controller" -> SettingsActivity.launch(this@MainActivity, CitraSettings.SECTION_CONTROLS)
+                "layout" -> SettingsActivity.launch(this@MainActivity, CitraSettings.SECTION_LAYOUT)
+                "settings" -> SettingsActivity.launch(this@MainActivity, SettingsFile.FILE_NAME_CONFIG)
+                "system" -> openPage(R.id.systemFilesFragment)
+                "about" -> openPage(R.id.aboutFragment)
+            }
+        }
     }
 
     fun displayMultiplayerDialog() {
@@ -316,9 +410,22 @@ class MainActivity :
         (binding.navigationView as NavigationBarView).setupWithNavController(navController)
         SettingsFile.loadGlobalSettings(CitraSettings.activeSettings)
         GamepadHelper.migrateGamepadSharedPrefsToActiveSettings()
+        openPendingHomeAction()
     }
 
     private fun setUpNavigation(savedInstanceState: Bundle?, navController: NavController) {
+        navController.addOnDestinationChangedListener { _, _, _ ->
+            binding.root.post {
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    TvFocus.focusFirstIfNeeded(window, binding.root)
+                }
+            }
+            binding.root.postDelayed({
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    TvFocus.focusPrimaryControl(window, binding.root)
+                }
+            }, 300)
+        }
         val firstTimeSetup = PreferenceManager.getDefaultSharedPreferences(applicationContext)
             .getBoolean(CitraSettings.PREF_FIRST_APP_LAUNCH, true)
 
@@ -429,7 +536,7 @@ class MainActivity :
         permissionsLost: Boolean
     ): ActivityResultLauncher<Uri?> {
         return registerForActivityResult(
-            ActivityResultContracts.OpenDocumentTree()
+            OpenDirectoryResultContract()
         ) { result: Uri? ->
             if (result == null) {
                 return@registerForActivityResult
@@ -484,13 +591,37 @@ class MainActivity :
     }
 
     val setupOpenCitraDirectory = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
+        OpenDirectoryResultContract()
     ) { result: Uri? ->
         homeViewModel.selectedCitraDirectory = result
     }
 
+    fun selectGamesDirectory() = gamesDirectoryPicker.launch(null)
+
+    private val gamesDirectoryPicker = registerForActivityResult(
+        OpenDirectoryResultContract()
+    ) { result: Uri? ->
+        if (result == null) return@registerForActivityResult
+        try {
+            if (result.scheme != "file") {
+                contentResolver.takePersistableUriPermission(
+                    result,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+        } catch (_: SecurityException) {
+            Toast.makeText(this, R.string.home_card_unavailable, Toast.LENGTH_LONG).show()
+            return@registerForActivityResult
+        }
+        PreferenceManager.getDefaultSharedPreferences(this).edit()
+            .putString(GameHelper.KEY_GAME_PATH, result.toString())
+            .apply()
+        homeViewModel.setGamesDir(this, result.path.orEmpty())
+        Toast.makeText(this, R.string.games_dir_selected, Toast.LENGTH_LONG).show()
+    }
+
     val setupGetGamesDirectory = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
+        OpenDirectoryResultContract()
     ) { result: Uri? ->
         homeViewModel.selectedGamesDirectory = result
     }

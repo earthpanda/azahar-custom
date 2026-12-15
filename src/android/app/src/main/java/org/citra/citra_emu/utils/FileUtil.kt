@@ -9,6 +9,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.system.Os
+import android.os.ParcelFileDescriptor
 import android.util.Pair
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
@@ -34,6 +35,22 @@ object FileUtil {
 
     val context: Context get() = CitraApplication.appContext
 
+    @JvmStatic
+    fun treeDocumentFile(uri: Uri): DocumentFile? =
+        if (uri.scheme == "file") {
+            uri.path?.let { DocumentFile.fromFile(File(it)) }
+        } else {
+            DocumentFile.fromTreeUri(context, uri)
+        }
+
+    @JvmStatic
+    fun singleDocumentFile(uri: Uri): DocumentFile? =
+        if (uri.scheme == "file") {
+            uri.path?.let { DocumentFile.fromFile(File(it)) }
+        } else {
+            DocumentFile.fromSingleUri(context, uri)
+        }
+
     /**
      * Create a file from directory with filename.
      *
@@ -45,7 +62,7 @@ object FileUtil {
     fun createFile(directory: String, filename: String): DocumentFile? {
         try {
             val directoryUri = Uri.parse(directory)
-            val parent = DocumentFile.fromTreeUri(context, directoryUri)
+            val parent = treeDocumentFile(directoryUri)
                 ?: return null
             val decodedFilename = URLDecoder.decode(filename, DECODE_METHOD)
             val extensionPosition = decodedFilename.lastIndexOf('.')
@@ -79,8 +96,7 @@ object FileUtil {
     fun createDir(directory: String, directoryName: String): DocumentFile? {
         try {
             val directoryUri = Uri.parse(directory)
-            val parent: DocumentFile =
-                DocumentFile.fromTreeUri(context, directoryUri)
+            val parent: DocumentFile = treeDocumentFile(directoryUri)
                     ?: return null
             val decodedDirectoryName = URLDecoder.decode(directoryName, DECODE_METHOD)
             val exists = parent.findFile(decodedDirectoryName)
@@ -101,9 +117,16 @@ object FileUtil {
     @JvmStatic
     fun openContentUri(path: String, openMode: String): Int {
         try {
+            val uri = Uri.parse(path)
+            if (uri.scheme == "file") {
+                return ParcelFileDescriptor.open(
+                    File(uri.path!!),
+                    ParcelFileDescriptor.parseMode(openMode)
+                ).detachFd()
+            }
             context
                 .contentResolver
-                .openFileDescriptor(Uri.parse(path), openMode)
+                .openFileDescriptor(uri, openMode)
                 .use { parcelFileDescriptor ->
                     if (parcelFileDescriptor == null) {
                         Log.error("[FileUtil]: Cannot get the file descriptor from uri: $path")
@@ -126,6 +149,17 @@ object FileUtil {
      */
     @JvmStatic
     fun listFiles(uri: Uri): Array<CheapDocument> {
+        if (uri.scheme == "file") {
+            val directory = File(uri.path!!)
+            return directory.listFiles()?.map { child ->
+                CheapDocument(
+                    child.name,
+                    if (child.isDirectory) DocumentsContract.Document.MIME_TYPE_DIR
+                    else APPLICATION_OCTET_STREAM,
+                    Uri.fromFile(child)
+                )
+            }?.toTypedArray() ?: emptyArray()
+        }
         val columns = arrayOf(
             DocumentsContract.Document.COLUMN_DOCUMENT_ID,
             DocumentsContract.Document.COLUMN_DISPLAY_NAME,
@@ -169,6 +203,9 @@ object FileUtil {
         var c: Cursor? = null
         try {
             val uri = Uri.parse(path)
+            if (uri.scheme == "file") {
+                return File(uri.path!!).exists()
+            }
             val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
             c = context.contentResolver.query(
                 uri,
@@ -199,6 +236,9 @@ object FileUtil {
         var c: Cursor? = null
         try {
             val uri = Uri.parse(path)
+            if (uri.scheme == "file") {
+                return File(uri.path!!).isDirectory
+            }
             c = context.contentResolver.query(uri, columns, null, null, null)
             c!!.moveToNext()
             val mimeType = c.getString(0)
@@ -271,6 +311,9 @@ object FileUtil {
         var c: Cursor? = null
         try {
             val uri = Uri.parse(path)
+            if (uri.scheme == "file") {
+                return File(uri.path!!).length()
+            }
             c = context.contentResolver.query(
                 uri,
                 columns,
@@ -292,7 +335,7 @@ object FileUtil {
     fun copyFile(sourceUri: Uri, destinationUri: Uri, destinationFilename: String): Boolean {
         try {
             val destinationParent =
-                DocumentFile.fromTreeUri(context, destinationUri) ?: return false
+                treeDocumentFile(destinationUri) ?: return false
             val filename = URLDecoder.decode(destinationFilename, "UTF-8")
             var destination = destinationParent.findFile(filename)
             if (destination == null) {
@@ -368,8 +411,8 @@ object FileUtil {
 
             // Searching all files which need to be copied and struct the directory in destination
             while (dirs.isNotEmpty()) {
-                val fromDir = DocumentFile.fromTreeUri(context, dirs[0].first)
-                val toDir = DocumentFile.fromTreeUri(context, dirs[0].second)
+                val fromDir = treeDocumentFile(dirs[0].first)
+                val toDir = treeDocumentFile(dirs[0].second)
                 if (fromDir == null || toDir == null) {
                     continue
                 }
@@ -604,8 +647,7 @@ object FileUtil {
     fun Uri.outputStream(): OutputStream =
         CitraApplication.appContext.contentResolver.openOutputStream(this)!!
 
-    fun Uri.asDocumentFile(): DocumentFile? =
-        DocumentFile.fromSingleUri(CitraApplication.appContext, this)
+    fun Uri.asDocumentFile(): DocumentFile? = singleDocumentFile(this)
 
     interface CopyDirListener {
         fun onSearchProgress(directoryName: String)

@@ -25,6 +25,7 @@ import org.citra.citra_emu.features.settings.model.StringSetting
 import org.citra.citra_emu.features.settings.ui.SettingsActivityView
 import org.citra.citra_emu.utils.DirectoryInitialization
 import org.citra.citra_emu.utils.DirectoryInitialization.userDirectory
+import org.citra.citra_emu.utils.FileUtil
 import org.citra.citra_emu.utils.Log
 import org.ini4j.Wini
 
@@ -280,7 +281,7 @@ object SettingsFile {
     }
 
     fun getSettingsFile(fileName: String): DocumentFile {
-        val root = DocumentFile.fromTreeUri(CitraApplication.appContext, Uri.parse(userDirectory))
+        val root = FileUtil.treeDocumentFile(Uri.parse(userDirectory))
         val configDirectory = root!!.findFile(FILE_NAME_CONFIG)
         return configDirectory!!.findFile("$fileName.ini")!!
     }
@@ -288,14 +289,14 @@ object SettingsFile {
     fun perAppFileExists(gameId: String): Boolean = findPerAppSettingsFile(gameId) != null
 
     private fun findPerAppSettingsFile(gameId: String): DocumentFile? {
-        val root = DocumentFile.fromTreeUri(CitraApplication.appContext, Uri.parse(userDirectory))
+        val root = FileUtil.treeDocumentFile(Uri.parse(userDirectory))
         val configDir = root?.findFile(FILE_NAME_CONFIG) ?: return null
         val customDir = configDir.findFile(CUSTOM_DIR_NAME_CONFIG) ?: return null
         return customDir.findFile("$gameId.ini")
     }
 
     private fun getOrCreatePerAppSettingsFile(gameId: String): DocumentFile {
-        val root = DocumentFile.fromTreeUri(CitraApplication.appContext, Uri.parse(userDirectory))!!
+        val root = FileUtil.treeDocumentFile(Uri.parse(userDirectory))!!
         val configDir = root.findFile(FILE_NAME_CONFIG) ?: root.createDirectory(FILE_NAME_CONFIG)!!
         val customDir =
             configDir.findFile(CUSTOM_DIR_NAME_CONFIG)
@@ -310,7 +311,7 @@ object SettingsFile {
 
     fun deletePerAppSettingsDirectory() {
         val root =
-            DocumentFile.fromTreeUri(CitraApplication.appContext, Uri.parse(userDirectory))
+            FileUtil.treeDocumentFile(Uri.parse(userDirectory))
         val configDir = root?.findFile(FILE_NAME_CONFIG)
         val customDir = configDir?.findFile(CUSTOM_DIR_NAME_CONFIG)
         customDir ?: return

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="custom_check_for_updates">检查更新</string>
+    <string name="custom_storage_picker">本地存储</string>
+    <string name="custom_select_folder">选择当前文件夹</string>
+    <string name="custom_up">上一级</string>
+    <string name="custom_done_count">完成（%1$d）</string>
+    <string name="home_card_title">Azahar 游戏库</string>
+    <string name="home_card_play">游戏与操控</string>
+    <string name="home_card_manage">设置与维护</string>
+    <string name="home_card_setup">首次设置</string>
+    <string name="home_card_empty">添加本地游戏</string>
+    <string name="home_card_scan">游戏库</string>
+    <string name="home_card_unavailable">重新选择游戏目录</string>
+    <string name="home_card_library">本地游戏库</string>
+    <string name="home_card_folder">选择游戏目录</string>
+    <string name="home_card_search">搜索游戏</string>
+    <string name="home_card_install">安装游戏内容</string>
+    <string name="home_card_controller">手柄设置</string>
+    <string name="home_card_layout">双屏布局</string>
+    <string name="home_card_settings">模拟器设置</string>
+    <string name="home_card_system">系统文件</string>
+    <string name="home_card_about">关于 Azahar</string>
+</resources>

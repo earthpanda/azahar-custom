@@ -165,10 +165,7 @@ class GameAdapter(
         var gameExists: Boolean
         if (BuildUtil.isGooglePlayBuild || FileUtil.isNativePath(path)) {
             gameExists =
-                DocumentFile.fromSingleUri(
-                    CitraApplication.appContext,
-                    pathUri
-                )?.exists() == true
+                FileUtil.singleDocumentFile(pathUri)?.exists() == true
         } else {
             val nativePath = NativeLibrary.getNativePath(pathUri)
             gameExists = NativeLibrary.nativeFileExists(nativePath)
@@ -317,7 +314,7 @@ class GameAdapter(
             ).forEach { (id, dir) ->
                 menu.findItem(id)?.isEnabled =
                     CitraApplication.documentsTree.folderUriHelper(dir)?.let {
-                        DocumentFile.fromTreeUri(view.context, it)?.exists()
+                        FileUtil.treeDocumentFile(it)?.exists()
                     } ?: false
             }
         }
@@ -387,7 +384,7 @@ class GameAdapter(
             ).forEach { (id, dir) ->
                 menu.findItem(id)?.isEnabled =
                     CitraApplication.documentsTree.folderUriHelper(dir)?.let {
-                        DocumentFile.fromTreeUri(view.context, it)?.exists()
+                        FileUtil.treeDocumentFile(it)?.exists()
                     } ?: false
             }
         }

@@ -11,7 +11,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
 import androidx.activity.result.ActivityResultLauncher
-import androidx.documentfile.provider.DocumentFile
 import androidx.preference.PreferenceManager
 import org.citra.citra_emu.CitraApplication
 
@@ -27,10 +26,13 @@ object PermissionsHandler {
             }
 
             val uri = citraDirectory
+            if (uri.scheme == "file") {
+                return FileUtil.treeDocumentFile(uri)?.canWrite() == true
+            }
             val takeFlags =
                 Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             context.contentResolver.takePersistableUriPermission(uri, takeFlags)
-            val root = DocumentFile.fromTreeUri(context, uri)
+            val root = FileUtil.treeDocumentFile(uri)
             if (root != null && root.exists()) {
                 return true
             }

@@ -130,6 +130,11 @@ if ("x86_64" IN_LIST ARCHITECTURE OR "arm64" IN_LIST ARCHITECTURE)
         set(DYNARMIC_USE_PRECOMPILED_HEADERS ${CITRA_USE_PRECOMPILED_HEADERS} CACHE BOOL "")
         add_subdirectory(dynarmic EXCLUDE_FROM_ALL)
     endif()
+else()
+    # The video core uses this header-only container independently of Dynarmic.
+    # JIT-capable builds receive the target from Dynarmic, while the 32-bit
+    # interpreter build needs to add it explicitly.
+    add_subdirectory(dynarmic/externals/robin-map EXCLUDE_FROM_ALL)
 endif()
 
 # getopt
@@ -533,7 +538,12 @@ endif()
 if(NOT USE_SYSTEM_XXHASH)
     set(XXHASH_BUILD_XXHSUM OFF)
     add_subdirectory(xxHash/cmake_unofficial EXCLUDE_FROM_ALL)
-    target_compile_definitions(xxhash PRIVATE XXH_FORCE_MEMORY_ACCESS=2)
+    if (ANDROID AND ANDROID_ABI STREQUAL "armeabi-v7a")
+        # Shader keys can be unaligned. ARMv7 faults on unaligned doubleword loads.
+        target_compile_definitions(xxhash PRIVATE XXH_FORCE_MEMORY_ACCESS=0)
+    else()
+        target_compile_definitions(xxhash PRIVATE XXH_FORCE_MEMORY_ACCESS=2)
+    endif()
     if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
         target_compile_definitions(xxhash PRIVATE XXH_VECTOR=XXH_SSE2)
         message(STATUS "Enabling SSE2 for xxHash")

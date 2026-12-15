@@ -268,7 +268,7 @@ void Swapchain::Destroy() {
     vk::Device device = instance.GetDevice();
     if (swapchain) {
         device.destroySwapchainKHR(swapchain);
-        swapchain = VK_NULL_HANDLE;
+        swapchain = vk::SwapchainKHR{};
     }
 
     for (const auto s : image_acquired)

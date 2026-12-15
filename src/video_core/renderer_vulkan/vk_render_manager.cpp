@@ -126,7 +126,7 @@ void RenderManager::EndRendering() {
     });
 
     // Reset state.
-    pass.render_pass = VK_NULL_HANDLE;
+    pass.render_pass = vk::RenderPass{};
     images = {};
     aspects = {};
     shadow_rendering = false;
