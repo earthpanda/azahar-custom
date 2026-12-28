@@ -4,6 +4,7 @@
 
 package org.citra.citra_emu.fragments
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -100,7 +101,11 @@ class AboutFragment : Fragment() {
 
     private fun openLink(link: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
-        startActivity(intent)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(requireContext(), R.string.custom_no_browser, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun setInsets() = ViewCompat.setOnApplyWindowInsetsListener(

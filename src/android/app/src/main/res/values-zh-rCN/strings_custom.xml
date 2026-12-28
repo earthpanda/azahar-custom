@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="custom_no_browser">没有可用于打开此链接的应用</string>
     <string name="custom_check_for_updates">检查更新</string>
     <string name="custom_storage_picker">本地存储</string>
     <string name="custom_select_folder">选择当前文件夹</string>

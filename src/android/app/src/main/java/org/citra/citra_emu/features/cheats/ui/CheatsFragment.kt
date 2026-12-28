@@ -25,6 +25,7 @@ import androidx.slidingpanelayout.widget.SlidingPaneLayout
 import com.google.android.material.transition.MaterialSharedAxis
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import org.citra.citra_emu.R
 import org.citra.citra_emu.databinding.FragmentCheatsBinding
 import org.citra.citra_emu.features.cheats.model.Cheat
 import org.citra.citra_emu.features.cheats.model.CheatsViewModel
@@ -70,6 +71,7 @@ class CheatsFragment :
         homeViewModel.setStatusBarShadeVisibility(visible = false)
 
         cheatsViewModel.initialize(args.titleId)
+        updateDetailsFocusability()
 
         cheatListLastFocus = binding.cheatListContainer
         cheatDetailsLastFocus = binding.cheatDetailsContainer
@@ -144,7 +146,16 @@ class CheatsFragment :
     override fun onPanelSlide(panel: View, slideOffset: Float) {}
     override fun onPanelOpened(panel: View) {
         val rtl = panel.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        cheatDetailsLastFocus!!.requestFocus(if (rtl) View.FOCUS_LEFT else View.FOCUS_RIGHT)
+        val direction = if (rtl) View.FOCUS_LEFT else View.FOCUS_RIGHT
+        val target = if (cheatsViewModel.isAdding.value) {
+            binding.cheatDetailsContainer.findViewById<View>(R.id.edit_name_input)
+        } else {
+            cheatDetailsLastFocus
+        }
+        if (target?.isShown == true && target.isEnabled && target.requestFocus(direction)) return
+        binding.cheatDetailsContainer.getFocusables(View.FOCUS_DOWN)
+            .firstOrNull { it.isShown && it.isEnabled }
+            ?.requestFocus()
     }
 
     override fun onPanelClosed(panel: View) {
@@ -153,12 +164,14 @@ class CheatsFragment :
     }
 
     private fun onIsEditingChanged(isEditing: Boolean) {
+        updateDetailsFocusability()
         if (isEditing) {
             binding.slidingPaneLayout.lockMode = SlidingPaneLayout.LOCK_MODE_UNLOCKED
         }
     }
 
     private fun onSelectedCheatChanged(selectedCheat: Cheat?) {
+        updateDetailsFocusability()
         val cheatSelected = selectedCheat != null || cheatsViewModel.isEditing.value
         if (!cheatSelected && binding.slidingPaneLayout.isOpen) {
             binding.slidingPaneLayout.close()
@@ -167,6 +180,16 @@ class CheatsFragment :
             SlidingPaneLayout.LOCK_MODE_UNLOCKED
         } else {
             SlidingPaneLayout.LOCK_MODE_LOCKED_CLOSED
+        }
+    }
+
+    private fun updateDetailsFocusability() {
+        val hasDetails = cheatsViewModel.selectedCheat.value != null ||
+            cheatsViewModel.isEditing.value
+        binding.cheatDetailsContainer.descendantFocusability = if (hasDetails) {
+            ViewGroup.FOCUS_AFTER_DESCENDANTS
+        } else {
+            ViewGroup.FOCUS_BLOCK_DESCENDANTS
         }
     }
 

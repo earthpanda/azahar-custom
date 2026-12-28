@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="custom_no_browser">No app available to open this link</string>
     <string name="custom_app_name" translatable="false">Azahar 定制版</string>
     <string name="custom_check_for_updates">Check for Updates</string>
     <string name="custom_storage_picker">Storage</string>
