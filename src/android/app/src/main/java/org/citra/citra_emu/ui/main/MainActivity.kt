@@ -562,7 +562,7 @@ class MainActivity :
     val openCitraDirectoryLostPermission = createOpenCitraDirectoryLauncher(permissionsLost = true)
 
     val ciaFileInstaller = registerForActivityResult(
-        OpenFileResultContract()
+        OpenFileResultContract(arrayListOf("cia", "zcia"))
     ) { result: Intent? ->
         if (result == null) {
             return@registerForActivityResult

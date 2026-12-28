@@ -4,6 +4,8 @@
     <string name="custom_app_name" translatable="false">Azahar 定制版</string>
     <string name="custom_check_for_updates">Check for Updates</string>
     <string name="custom_storage_picker">Storage</string>
+    <string name="custom_storage_locations">Storage locations</string>
+    <string name="custom_internal_storage">Internal storage</string>
     <string name="custom_select_folder">Select this folder</string>
     <string name="custom_up">Up</string>
     <string name="custom_done_count">Done (%1$d)</string>

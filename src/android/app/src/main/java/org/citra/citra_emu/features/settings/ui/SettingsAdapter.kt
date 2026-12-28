@@ -66,6 +66,7 @@ import org.citra.citra_emu.features.settings.ui.viewholder.SwitchSettingViewHold
 import org.citra.citra_emu.fragments.AutoMapDialogFragment
 import org.citra.citra_emu.fragments.MessageDialogFragment
 import org.citra.citra_emu.fragments.MotionBottomSheetDialogFragment
+import org.citra.citra_emu.ui.TvFocusIndicator
 import org.citra.citra_emu.utils.SystemSaveGame
 
 class SettingsAdapter(val fragmentView: SettingsFragmentView, val context: Context) :
@@ -240,6 +241,7 @@ class SettingsAdapter(val fragmentView: SettingsFragmentView, val context: Conte
             .setTitle(item.nameId)
             .setSingleChoiceItems(item.choicesId, value, this)
             .show()
+        dialog?.let(TvFocusIndicator::enhanceDialogList)
     }
 
     fun onSingleChoiceClick(item: SingleChoiceSetting, position: Int) {
@@ -261,6 +263,7 @@ class SettingsAdapter(val fragmentView: SettingsFragmentView, val context: Conte
                 }
             }
             .show()
+        dialog?.let(TvFocusIndicator::enhanceDialogList)
     }
 
     fun onMultiChoiceClick(item: MultiChoiceSetting, position: Int) {
@@ -276,6 +279,7 @@ class SettingsAdapter(val fragmentView: SettingsFragmentView, val context: Conte
                 .setSingleChoiceItems(item.choices, item.selectValueIndex, this)
                 .show()
         }
+        dialog?.let(TvFocusIndicator::enhanceDialogList)
     }
 
     fun onStringSingleChoiceClick(item: StringSingleChoiceSetting, position: Int) {

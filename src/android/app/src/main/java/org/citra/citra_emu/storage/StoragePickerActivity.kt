@@ -5,8 +5,9 @@
 package org.citra.citra_emu.storage
 
 import android.app.Activity
-import android.content.ClipData
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -26,8 +27,21 @@ import org.citra.citra_emu.R
 import org.citra.citra_emu.ui.TvFocus
 
 class StoragePickerActivity : Activity() {
+    companion object {
+        const val EXTRA_ALLOWED_EXTENSIONS = "org.citra.citra_emu.storage.ALLOWED_EXTENSIONS"
+        const val EXTRA_SELECTED_LOCAL_PATHS = "org.citra.citra_emu.storage.SELECTED_LOCAL_PATHS"
+    }
+
     private val multiple get() = intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
     private val treeMode get() = intent.action == Intent.ACTION_OPEN_DOCUMENT_TREE
+    private val allowedExtensions by lazy {
+        intent.getStringArrayListExtra(EXTRA_ALLOWED_EXTENSIONS).orEmpty()
+    }
+    private val isTv by lazy {
+        resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK ==
+            Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+    }
     private val selected = linkedSetOf<File>()
 
     private lateinit var rootView: LinearLayout
@@ -39,11 +53,14 @@ class StoragePickerActivity : Activity() {
     private lateinit var currentDirectory: File
     private lateinit var sharedStorage: File
     private lateinit var appStorage: File
+    private var storageRoots: List<File> = emptyList()
+    private var showingStorageRoots = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         sharedStorage = Environment.getExternalStorageDirectory().canonicalFile
         appStorage = (getExternalFilesDir(null) ?: filesDir).canonicalFile
+        storageRoots = findStorageRoots()
         val dataDirectory = File(appStorage, "Azahar").apply { mkdirs() }
         currentDirectory = if (treeMode || !sharedStorage.canRead()) dataDirectory else sharedStorage
         buildView()
@@ -87,6 +104,7 @@ class StoragePickerActivity : Activity() {
         listView = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@StoragePickerActivity)
             adapter = this@StoragePickerActivity.adapter
+            itemAnimator = null
         }
         rootView.addView(
             listView,
@@ -99,11 +117,16 @@ class StoragePickerActivity : Activity() {
             setPadding(0, dp(14), 0, 0)
         }
         upButton = actionButton(getString(R.string.custom_up)) {
-            parentDirectory()?.let(::showDirectory)
+            val parent = parentDirectory()
+            if (parent != null) showDirectory(parent) else showStorageRoots()
         }
+        val storageButton = actionButton(getString(R.string.custom_storage_locations)) {
+            showStorageRoots()
+        }.apply { visibility = if (storageRoots.size > 1) View.VISIBLE else View.GONE }
         confirmButton = actionButton(getString(R.string.custom_select_folder)) {
             confirmSelection()
         }
+        actions.addView(storageButton)
         actions.addView(upButton)
         actions.addView(confirmButton)
         rootView.addView(actions)
@@ -112,13 +135,21 @@ class StoragePickerActivity : Activity() {
     private fun showDirectory(directory: File) {
         val canonical = runCatching { directory.canonicalFile }.getOrNull() ?: return
         if (!canBrowse(canonical)) return
+        showingStorageRoots = false
         currentDirectory = canonical
         pathView.text = canonical.absolutePath
-        upButton.visibility = if (parentDirectory() != null) View.VISIBLE else View.INVISIBLE
+        upButton.visibility = if (parentDirectory() != null || storageRoots.size > 1) {
+            View.VISIBLE
+        } else {
+            View.INVISIBLE
+        }
         confirmButton.visibility = if (treeMode) View.VISIBLE else View.INVISIBLE
         val entries = canonical.listFiles()
             ?.filter { file ->
-                !file.isHidden && (file.isDirectory || !treeMode) &&
+                !file.isHidden && (file.isDirectory || (!treeMode &&
+                    (allowedExtensions.isEmpty() || allowedExtensions.any {
+                        file.extension.equals(it, ignoreCase = true)
+                    }))) &&
                     runCatching { canBrowse(file.canonicalFile) }.getOrDefault(false)
             }
             ?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
@@ -129,13 +160,32 @@ class StoragePickerActivity : Activity() {
     }
 
     private fun canBrowse(file: File): Boolean =
-        file.canRead() && (file.toPath().startsWith(sharedStorage.toPath()) ||
+        file.canRead() && (storageRoots.any { file.toPath().startsWith(it.toPath()) } ||
             file.toPath().startsWith(appStorage.toPath()))
 
     private fun parentDirectory(): File? = when (currentDirectory) {
-        sharedStorage -> null
+        in storageRoots -> null
         appStorage -> sharedStorage.takeIf { it.canRead() }
         else -> currentDirectory.parentFile?.takeIf(::canBrowse)
+    }
+
+    private fun findStorageRoots(): List<File> = buildList {
+        add(sharedStorage)
+        getExternalFilesDirs(null).filterNotNull().forEach { directory ->
+            val root = directory.parentFile?.parentFile?.parentFile?.parentFile
+            val canonical = root?.let { runCatching { it.canonicalFile }.getOrNull() }
+            if (canonical != null && canonical.canRead() && canonical !in this) add(canonical)
+        }
+    }
+
+    private fun showStorageRoots() {
+        storageRoots = findStorageRoots()
+        showingStorageRoots = true
+        pathView.text = getString(R.string.custom_storage_locations)
+        upButton.visibility = View.INVISIBLE
+        confirmButton.visibility = View.INVISIBLE
+        adapter.submit(storageRoots.filter { it.canRead() })
+        listView.postDelayed({ focusFirstRow(keepCurrent = false) }, 120)
     }
 
     private fun open(file: File) {
@@ -147,7 +197,7 @@ class StoragePickerActivity : Activity() {
             if (!selected.add(file)) {
                 selected.remove(file)
             }
-            adapter.notifyDataSetChanged()
+            adapter.updateSelection(file)
             updateConfirmation()
         } else {
             returnSelection(listOf(file))
@@ -155,7 +205,9 @@ class StoragePickerActivity : Activity() {
     }
 
     private fun confirmSelection() {
-        if (treeMode) {
+        if (showingStorageRoots) {
+            confirmButton.visibility = View.INVISIBLE
+        } else if (treeMode) {
             returnSelection(listOf(currentDirectory))
         } else if (selected.isNotEmpty()) {
             returnSelection(selected.toList())
@@ -163,14 +215,12 @@ class StoragePickerActivity : Activity() {
     }
 
     private fun returnSelection(files: List<File>) {
-        val uris = files.map(Uri::fromFile)
         val result = Intent().apply {
             setPackage(packageName)
-            data = uris.first()
-            if (uris.size > 1) {
-                clipData = ClipData.newRawUri("files", uris.first()).apply {
-                    uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-                }
+            if (treeMode) {
+                data = Uri.fromFile(files.first())
+            } else {
+                putStringArrayListExtra(EXTRA_SELECTED_LOCAL_PATHS, ArrayList(files.map { it.path }))
             }
         }
         setResult(RESULT_OK, result)
@@ -199,7 +249,7 @@ class StoragePickerActivity : Activity() {
         text = label
         isAllCaps = false
         isFocusable = true
-        isFocusableInTouchMode = true
+        isFocusableInTouchMode = isTv
         setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -215,6 +265,11 @@ class StoragePickerActivity : Activity() {
             notifyDataSetChanged()
         }
 
+        fun updateSelection(file: File) {
+            val index = files.indexOf(file)
+            if (index >= 0) notifyItemChanged(index)
+        }
+
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FileHolder {
             val button = MaterialButton(parent.context).apply {
                 isAllCaps = false
@@ -222,7 +277,7 @@ class StoragePickerActivity : Activity() {
                 textSize = 18f
                 minHeight = dp(64)
                 isFocusable = true
-                isFocusableInTouchMode = true
+                isFocusableInTouchMode = isTv
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -245,26 +300,27 @@ class StoragePickerActivity : Activity() {
         fun bind(file: File) {
             val isSelected = file in selected
             button.text = buildString {
-                if (file.isDirectory) append("[目录] ") else if (isSelected) append("[已选] ")
-                append(file.name)
+                if (showingStorageRoots) {
+                    append(if (file == sharedStorage) getString(R.string.custom_internal_storage) else file.name)
+                } else {
+                    if (file.isDirectory) append("[目录] ") else if (isSelected) append("[已选] ")
+                    append(file.name)
+                }
             }
             button.setOnClickListener { open(file) }
             button.setOnFocusChangeListener { _, focused ->
-                button.setBackgroundColor(
-                    when {
-                        isSelected -> 0xFF315747.toInt()
-                        focused -> 0xFF35435A.toInt()
-                        else -> 0xFF20262F.toInt()
-                    }
-                )
+                button.setBackgroundColor(rowColor(isSelected, focused))
             }
-            button.setBackgroundColor(
-                when {
-                    isSelected -> 0xFF315747.toInt()
-                    else -> 0xFF20262F.toInt()
-                }
-            )
+            button.setBackgroundColor(rowColor(isSelected, button.isFocused))
         }
+    }
+
+    private fun rowColor(selected: Boolean, focused: Boolean): Int = when {
+        isTv && selected && focused -> 0xFF4D8068.toInt()
+        isTv && focused -> 0xFF4B648A.toInt()
+        selected -> 0xFF315747.toInt()
+        focused -> 0xFF35435A.toInt()
+        else -> 0xFF20262F.toInt()
     }
 
     private fun dp(value: Int): Int =

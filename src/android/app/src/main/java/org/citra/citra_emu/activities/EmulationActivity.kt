@@ -462,7 +462,7 @@ class EmulationActivity : AppCompatActivity() {
     }
 
     val openAmiiboFileLauncher =
-        registerForActivityResult(OpenFileResultContract()) { result: Intent? ->
+        registerForActivityResult(OpenFileResultContract(arrayListOf("bin"))) { result: Intent? ->
             if (result == null) return@registerForActivityResult
             val selectedFiles = FileBrowserHelper.getSelectedFiles(
                 result,

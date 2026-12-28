@@ -7,6 +7,8 @@ package org.citra.citra_emu.utils
 import android.content.Context
 import android.content.Intent
 import androidx.documentfile.provider.DocumentFile
+import java.io.File
+import org.citra.citra_emu.storage.StoragePickerActivity
 
 object FileBrowserHelper {
     fun getSelectedFiles(
@@ -16,8 +18,11 @@ object FileBrowserHelper {
     ): Array<String>? {
         val clipData = result.clipData
         val files: MutableList<DocumentFile?> = ArrayList()
-        if (clipData == null) {
-            files.add(FileUtil.singleDocumentFile(result.data!!))
+        val localPaths = result.getStringArrayListExtra(StoragePickerActivity.EXTRA_SELECTED_LOCAL_PATHS)
+        if (localPaths != null) {
+            localPaths.forEach { files.add(DocumentFile.fromFile(File(it))) }
+        } else if (clipData == null) {
+            result.data?.let { files.add(FileUtil.singleDocumentFile(it)) }
         } else {
             for (i in 0 until clipData.itemCount) {
                 val item = clipData.getItemAt(i)
@@ -32,7 +37,10 @@ object FileBrowserHelper {
                 val extensionStart = filename?.lastIndexOf('.') ?: 0
                 if (extensionStart > 0) {
                     val fileExtension = filename?.substring(extensionStart + 1)
-                    if (extension.contains(fileExtension)) {
+                    if (fileExtension != null && extension.any {
+                            it.equals(fileExtension, ignoreCase = true)
+                        }
+                    ) {
                         filePaths.add(file?.uri.toString())
                     }
                 }
